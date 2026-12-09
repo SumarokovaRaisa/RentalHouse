@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RentalHouse — Аренда жилья</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            background: #f4f6f9;
+            color: #1f2937;
+        }
+        header {
+            background: #111827;
+            color: #fff;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { margin: 0; font-size: 20px; }
+        .auth-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+        .panel {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            align-items: end;
+        }
+        label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 4px; }
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        button {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        button:hover { background: #1d4ed8; }
+        button.secondary { background: #4b5563; }
+        button.secondary:hover { background: #374151; }
+        button.success { background: #059669; }
+        button.success:hover { background: #047857; }
+        button.danger { background: #dc2626; }
+        button.danger:hover { background: #b91c1c; }
+        button.outline {
+            background: transparent;
+            color: #fff;
+            border: 1px solid #6b7280;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .card h3 { margin: 0 0 6px; font-size: 18px; }
+        .meta { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
+        .price { font-size: 18px; font-weight: 700; color: #059669; }
+        .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .status-msg {
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            display: none;
+            font-size: 14px;
+        }
+        .status-msg.ok { display: block; background: #d1fae5; color: #065f46; }
+        .status-msg.err { display: block; background: #fee2e2; color: #991b1b; }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            width: 100%;
+            max-width: 480px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal h2 { margin-top: 0; font-size: 18px; }
+        .form-row { margin-bottom: 12px; }
+        .review-item {
+            border-top: 1px solid #e5e7eb;
+            padding: 10px 0;
+            font-size: 14px;
+        }
+        .divider {
+            border-top: 1px solid #e5e7eb;
+            margin: 16px 0;
+            padding-top: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>RentalHouse</h1>
+    <div class="auth-bar">
+        <span id="userLabel">Гость</span>
+        <button class="outline" onclick="openModal('loginModal')">Вход</button>
+        <button class="outline" onclick="openModal('registerModal')">Регистрация</button>
+        <button class="outline" onclick="openMyBookings()">Мои бронирования</button>
+        <button class="outline" onclick="openModal('createListingModal')">+ Сдать жильё</button>
+        <button class="secondary" onclick="logout()">Выйти</button>
+    </div>
+</header>
+
+<div class="container">
+    <div id="statusBox" class="status-msg"></div>
+
+    <!-- Поиск и фильтры -->
+    <div class="panel">
+        <div class="filters">
+            <div>
+                <label>Поиск (город или название)</label>
+                <input type="text" id="searchInput" placeholder="Например: Ереван, студия..." oninput="renderListings()">
+            </div>
+            <div>
+                <label>Тип жилья</label>
+                <select id="typeFilter" onchange="renderListings()">
+                    <option value="">Все типы</option>
+                    <option value="apartment">Квартира</option>
+                    <option value="house">Дом</option>
+                    <option value="studio">Студия</option>
+                    <option value="room">Комната</option>
+                </select>
+            </div>
+            <div>
+                <label>Макс. цена</label>
+                <input type="number" id="maxPriceInput" placeholder="Любая" oninput="renderListings()">
+            </div>
+            <div>
+                <button onclick="loadListings()">Обновить список</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Список объявлений -->
+    <div id="listingsGrid" class="grid">
+        <p>Загрузка объявлений...</p>
+    </div>
+</div>
+
+<!-- Модальное окно: Вход -->
+<div id="loginModal" class="modal-backdrop">
+    <div class="modal">
+        <h2>Вход</h2>
+        <form onsubmit="handleLogin(event)">
+            <div class="form-row">
+                <label>Email</label>
+                <input type="email" id="loginEmail" required>
+            </div>
+            <div class="form-row">
+                <label>Пароль</label>
+                <input type="password" id="loginPassword" required>
+            </div>
+            <div class="card-actions">
+                <button type="submit">Войти</button>
+                <button type="button" class="secondary" onclick="closeModal('loginModal')">Отмена</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно: Регистрация -->
+<div id="registerModal" class="modal-backdrop">
+    <div class="modal">
+        <h2>Регистрация</h2>
+        <form onsubmit="handleRegister(event)">
+            <div class="form-row">
+                <label>Email</label>
+                <input type="email" id="regEmail" required>
+            </div>
+            <div class="form-row">
+                <label>Имя</label>
+                <input type="text" id="regFirstName" required>
+            </div>
+            <div class="form-row">
+                <label>Роль</label>
+                <select id="regRole">
+                    <option value="tenant">Арендатор</option>
+                    <option value="landlord">Арендодатель</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>Пароль</label>
+                <input type="password" id="regPassword" required>
+            </div>
+            <div class="card-actions">
+                <button type="submit">Создать аккаунт</button>
+                <button type="button" class="secondary" onclick="closeModal('registerModal')">Отмена</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно: Создать объявление -->
+<div id="createListingModal" class="modal-backdrop">
+    <div class="modal">
+        <h2>Новое объявление</h2>
+        <form onsubmit="handleCreateListing(event)">
+            <div class="form-row">
+                <label>Заголовок</label>
+                <input type="text" id="newTitle" required>
+            </div>
+            <div class="form-row">
+                <label>Город</label>
+                <input type="text" id="newCity" required>
+            </div>
+            <div class="form-row">
+                <label>Район</label>
+                <input type="text" id="newDistrict">
+            </div>
+            <div class="form-row">
+                <label>Тип жилья</label>
+                <select id="newType">
+                    <option value="apartment">Квартира</option>
+                    <option value="house">Дом</option>
+                    <option value="studio">Студия</option>
+                    <option value="room">Комната</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>Комнат</label>
+                <input type="number" step="0.5" min="0.5" value="1" id="newRooms" required>
+            </div>
+            <div class="form-row">
+                <label>Цена</label>
+                <input type="number" step="0.01" min="1" id="newPrice" required>
+            </div>
+            <div class="form-row">
+                <label>Описание</label>
+                <textarea id="newDescription" rows="3"></textarea>
+            </div>
+            <div class="card-actions">
+                <button type="submit">Опубликовать</button>
+                <button type="button" class="secondary" onclick="closeModal('createListingModal')">Отмена</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно: Бронирование -->
+<div id="bookingModal" class="modal-backdrop">
+    <div class="modal">
+        <h2>Бронирование</h2>
+        <p id="bookingListingTitle" style="font-weight: 600;"></p>
+        <form onsubmit="handleBooking(event)">
+            <input type="hidden" id="bookingListingId">
+            <div class="form-row">
+                <label>Дата заезда</label>
+                <input type="date" id="checkIn" onchange="syncDates()" required>
+            </div>
+            <div class="form-row">
+                <label>Дата выезда</label>
+                <input type="date" id="checkOut" required>
+            </div>
+            <div class="card-actions">
+                <button type="submit">Забронировать</button>
+                <button type="button" class="secondary" onclick="closeModal('bookingModal')">Отмена</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно: Мои бронирования -->
+<div id="myBookingsModal" class="modal-backdrop">
+    <div class="modal">
+        <h2>Мои бронирования</h2>
+        <div id="myBookingsList">Загрузка...</div>
+        <div style="margin-top: 16px;">
+            <button type="button" class="secondary" onclick="closeModal('myBookingsModal')">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно: Отзывы -->
+<div id="reviewsModal" class="modal-backdrop">
+    <div class="modal">
+        <h2 id="reviewsTitle">Отзывы</h2>
+        <div id="reviewsList">Загрузка...</div>
+        <div class="divider">
+            <h3 style="margin: 0 0 10px; font-size: 15px;">Оставить отзыв</h3>
+            <form onsubmit="handleAddReview(event)">
+                <div class="form-row">
+                    <label>Оценка</label>
+                    <select id="reviewRating">
+                        <option value="5">5 — Отлично</option>
+                        <option value="4">4 — Хорошо</option>
+                        <option value="3">3 — Нормально</option>
+                        <option value="2">2 — Плохо</option>
+                        <option value="1">1 — Ужасно</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Комментарий</label>
+                    <textarea id="reviewComment" rows="2" placeholder="Поделитесь впечатлениями..."></textarea>
+                </div>
+                <div class="card-actions">
+                    <button type="submit">Отправить отзыв</button>
+                    <button type="button" class="secondary" onclick="closeModal('reviewsModal')">Закрыть</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allListings = [];
+    let currentReviewListingId = null;
+    let currentReviewTitle = "";
+
+    const TYPE_LABELS = {
+        apartment: "Квартира",
+        house: "Дом",
+        studio: "Студия",
+        room: "Комната"
+    };
+    const STATUS_LABELS = {
+        pending: "Ожидает подтверждения",
+        confirmed: "Подтверждено",
+        rejected: "Отклонено",
+        cancelled: "Отменено",
+        completed: "Завершено"
+    };
+
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+        return match ? decodeURIComponent(match[2]) : "";
+    }
+
+    function updateAuthUI() {
+        const email = localStorage.getItem("user_email");
+        const token = localStorage.getItem("access_token");
+        const role = localStorage.getItem("user_role");
+        if (token && email) {
+            const roleText = role === "landlord" ? " (Арендодатель)" : role === "tenant" ? " (Арендатор)" : "";
+            document.getElementById("userLabel").textContent = "Вы вошли как: " + email + roleText;
+        } else {
+            document.getElementById("userLabel").textContent = "Гость";
+        }
+    }
+
+    function showStatus(text, isError = false) {
+        const box = document.getElementById("statusBox");
+        box.textContent = text;
+        box.className = "status-msg " + (isError ? "err" : "ok");
+        setTimeout(() => { box.className = "status-msg"; }, 5000);
+    }
+
+    function openModal(id) {
+        document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+    }
+
+    function toDateInputValue(date) {
+        return date.toISOString().split("T")[0];
+    }
+
+    function syncDates() {
+        const checkInEl = document.getElementById("checkIn");
+        const checkOutEl = document.getElementById("checkOut");
+        if (!checkInEl.value) return;
+
+        const nextDay = new Date(checkInEl.value);
+        nextDay.setDate(nextDay.getDate() + 1);
+        const minOut = toDateInputValue(nextDay);
+
+        checkOutEl.min = minOut;
+        if (!checkOutEl.value || checkOutEl.value <= checkInEl.value) {
+            checkOutEl.value = minOut;
+        }
+    }
+
+    async function apiRequest(url, method = "GET", body = null) {
+        const token = localStorage.getItem("access_token");
+        const headers = {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        };
+        if (token) {
+            headers["Authorization"] = "Bearer " + token;
+        }
+
+        const options = {
+            method,
+            credentials: "same-origin",
+            headers
+        };
+        if (body) options.body = JSON.stringify(body);
+        const res = await fetch(url, options);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.detail || JSON.stringify(data) || "Ошибка запроса");
+        }
+        return data;
+    }
+
+    async function loadListings() {
+        try {
+            const data = await apiRequest("/api/listings/");
+            allListings = Array.isArray(data) ? data : (data.results || []);
+            renderListings();
+        } catch (err) {
+            document.getElementById("listingsGrid").innerHTML = `<p>Ошибка загрузки: ${err.message}</p>`;
+        }
+    }
+
+    function renderListings() {
+        const query = document.getElementById("searchInput").value.trim().toLowerCase();
+        const type = document.getElementById("typeFilter").value;
+        const maxPrice = parseFloat(document.getElementById("maxPriceInput").value);
+        const isLandlord = localStorage.getItem("user_role") === "landlord";
+
+        const filtered = allListings.filter(item => {
+            const textMatch = !query ||
+                (item.title || "").toLowerCase().includes(query) ||
+                (item.city || "").toLowerCase().includes(query) ||
+                (item.district || "").toLowerCase().includes(query);
+            const typeMatch = !type || item.property_type === type;
+            const priceMatch = isNaN(maxPrice) || parseFloat(item.price) <= maxPrice;
+            return textMatch && typeMatch && priceMatch;
+        });
+
+        const grid = document.getElementById("listingsGrid");
+        if (!filtered.length) {
+            grid.innerHTML = "<p>Объявления не найдены.</p>";
+            return;
+        }
+
+        grid.innerHTML = filtered.map(item => `
+            <div class="card">
+                <div>
+                    <h3>${item.title}</h3>
+                    <div class="meta">
+                        ${item.city}${item.district ? ", " + item.district : ""} ·
+                        ${TYPE_LABELS[item.property_type] || item.property_type} ·
+                        ${item.rooms} комн.
+                    </div>
+                    <p>${item.description || "Без описания"}</p>
+                </div>
+                <div>
+                    <div class="price">${item.price} / сутки</div>
+                    <div class="card-actions" style="margin-top: 12px;">
+                        <button onclick="openBooking(${item.id}, '${(item.title || "").replace(/'/g, "\\'")}')">Забронировать</button>
+                        <button class="secondary" onclick="openReviews(${item.id}, '${(item.title || "").replace(/'/g, "\\'")}')">Отзывы</button>
+                        ${isLandlord ? `<button class="danger" onclick="toggleListing(${item.id})">Скрыть</button>` : ""}
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    async function toggleListing(id) {
+        try {
+            await apiRequest(`/api/listings/${id}/toggle_active/`, "PATCH");
+            showStatus("Объявление скрыто.");
+            loadListings();
+        } catch (err) {
+            showStatus("Не удалось скрыть: " + err.message, true);
+        }
+    }
+
+    function openBooking(id, title) {
+        if (!localStorage.getItem("access_token")) {
+            showStatus("Сначала войдите в аккаунт через кнопку «Вход».", true);
+            openModal("loginModal");
+            return;
+        }
+
+        const today = new Date();
+        const tomorrow = new Date();
+        tomorrow.setDate(today.getDate() + 1);
+
+        const checkInEl = document.getElementById("checkIn");
+        const checkOutEl = document.getElementById("checkOut");
+
+        checkInEl.min = toDateInputValue(today);
+        checkInEl.value = toDateInputValue(today);
+        checkOutEl.min = toDateInputValue(tomorrow);
+        checkOutEl.value = toDateInputValue(tomorrow);
+
+        document.getElementById("bookingListingId").value = id;
+        document.getElementById("bookingListingTitle").textContent = title;
+        openModal("bookingModal");
+    }
+
+    async function handleBooking(e) {
+        e.preventDefault();
+        const checkIn = document.getElementById("checkIn").value;
+        const checkOut = document.getElementById("checkOut").value;
+
+        if (checkOut <= checkIn) {
+            showStatus("Дата выезда должна быть позже даты заезда!", true);
+            return;
+        }
+
+        try {
+            await apiRequest("/api/bookings/", "POST", {
+                listing: Number(document.getElementById("bookingListingId").value),
+                check_in: checkIn,
+                check_out: checkOut
+            });
+            closeModal("bookingModal");
+            showStatus("Бронирование успешно создано!");
+        } catch (err) {
+            showStatus("Не удалось забронировать: " + err.message, true);
+        }
+    }
+
+    async function cancelBooking(id) {
+        try {
+            await apiRequest(`/api/bookings/${id}/cancel/`, "PATCH");
+            showStatus("Бронирование отменено.");
+            openMyBookings();
+        } catch (err) {
+            alert("Не удалось отменить: " + err.message);
+        }
+    }
+
+    async function decideBooking(id, decision) {
+        try {
+            await apiRequest(`/api/bookings/${id}/decide/`, "PATCH", { status: decision });
+            showStatus(decision === "confirmed" ? "Бронирование подтверждено!" : "Бронирование отклонено.");
+            openMyBookings();
+        } catch (err) {
+            alert("Ошибка: " + err.message);
+        }
+    }
+
+    async function openMyBookings() {
+        if (!localStorage.getItem("access_token")) {
+            showStatus("Сначала войдите в аккаунт.", true);
+            openModal("loginModal");
+            return;
+        }
+        const isLandlord = localStorage.getItem("user_role") === "landlord";
+        const box = document.getElementById("myBookingsList");
+        box.innerHTML = "Загрузка...";
+        openModal("myBookingsModal");
+        try {
+            const data = await apiRequest("/api/bookings/");
+            const items = Array.isArray(data) ? data : (data.results || []);
+            box.innerHTML = items.length
+                ? items.map(b => {
+                    let actions = "";
+                    if (isLandlord && b.status === "pending") {
+                        actions = `
+                            <div class="card-actions" style="margin-top: 8px;">
+                                <button class="success" onclick="decideBooking(${b.id}, 'confirmed')">Подтвердить</button>
+                                <button class="danger" onclick="decideBooking(${b.id}, 'rejected')">Отклонить</button>
+                            </div>`;
+                    } else if (b.status === "pending" || b.status === "confirmed") {
+                        actions = `
+                            <div style="margin-top: 8px;">
+                                <button class="secondary" onclick="cancelBooking(${b.id})">Отменить</button>
+                            </div>`;
+                    }
+                    return `
+                        <div class="review-item">
+                            <b>Объявление #${b.listing}</b> · Статус: <b>${STATUS_LABELS[b.status] || b.status}</b><br>
+                            Даты: ${b.check_in} — ${b.check_out} · Итого: ${b.total_price}
+                            ${actions}
+                        </div>
+                    `;
+                }).join("")
+                : "<p>У вас пока нет бронирований.</p>";
+        } catch (err) {
+            box.innerHTML = `<p>Ошибка: ${err.message}</p>`;
+        }
+    }
+
+    async function openReviews(listingId, title) {
+        currentReviewListingId = listingId;
+        currentReviewTitle = title;
+        document.getElementById("reviewsTitle").textContent = "Отзывы: " + title;
+        const box = document.getElementById("reviewsList");
+        box.innerHTML = "Загрузка...";
+        openModal("reviewsModal");
+        try {
+            const data = await apiRequest(`/api/listings/${listingId}/reviews/`);
+            const items = Array.isArray(data) ? data : (data.results || []);
+            box.innerHTML = items.length
+                ? items.map(r => `<div class="review-item"><b>Оценка: ${r.rating}/5</b><br>${r.comment || ""}</div>`).join("")
+                : "<p>Пока нет отзывов.</p>";
+        } catch (err) {
+            box.innerHTML = `<p>Ошибка: ${err.message}</p>`;
+        }
+    }
+
+    async function handleAddReview(e) {
+        e.preventDefault();
+        if (!localStorage.getItem("access_token")) {
+            alert("Сначала войдите в аккаунт.");
+            return;
+        }
+        try {
+            await apiRequest(`/api/listings/${currentReviewListingId}/reviews/`, "POST", {
+                rating: Number(document.getElementById("reviewRating").value),
+                comment: document.getElementById("reviewComment").value
+            });
+            document.getElementById("reviewComment").value = "";
+            openReviews(currentReviewListingId, currentReviewTitle);
+        } catch (err) {
+            alert("Не удалось отправить отзыв: " + err.message);
+        }
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        try {
+            const email = document.getElementById("loginEmail").value;
+            const data = await apiRequest("/api/auth/login/", "POST", {
+                email,
+                password: document.getElementById("loginPassword").value
+            });
+            localStorage.setItem("access_token", data.access);
+            localStorage.setItem("refresh_token", data.refresh);
+            localStorage.setItem("user_email", email);
+            localStorage.setItem("user_role", data.role || "");
+            updateAuthUI();
+            renderListings();
+            closeModal("loginModal");
+            showStatus("Вы успешно вошли!");
+        } catch (err) {
+            showStatus("Ошибка входа: " + err.message, true);
+        }
+    }
+
+    async function handleRegister(e) {
+        e.preventDefault();
+        try {
+            await apiRequest("/api/auth/register/", "POST", {
+                email: document.getElementById("regEmail").value,
+                username: document.getElementById("regEmail").value,
+                first_name: document.getElementById("regFirstName").value,
+                role: document.getElementById("regRole").value,
+                password: document.getElementById("regPassword").value
+            });
+            closeModal("registerModal");
+            showStatus("Аккаунт создан! Теперь войдите через кнопку «Вход».");
+        } catch (err) {
+            showStatus("Ошибка регистрации: " + err.message, true);
+        }
+    }
+
+    async function logout() {
+        try {
+            if (localStorage.getItem("access_token")) {
+                await apiRequest("/api/auth/logout/", "POST");
+            }
+        } catch (_) {
+        } finally {
+            localStorage.removeItem("access_token");
+            localStorage.removeItem("refresh_token");
+            localStorage.removeItem("user_email");
+            localStorage.removeItem("user_role");
+            updateAuthUI();
+            renderListings();
+            showStatus("Вы вышли из аккаунта.");
+        }
+    }
+
+    async function handleCreateListing(e) {
+        e.preventDefault();
+        try {
+            await apiRequest("/api/listings/", "POST", {
+                title: document.getElementById("newTitle").value,
+                city: document.getElementById("newCity").value,
+                district: document.getElementById("newDistrict").value,
+                property_type: document.getElementById("newType").value,
+                rooms: document.getElementById("newRooms").value,
+                price: document.getElementById("newPrice").value,
+                description: document.getElementById("newDescription").value
+            });
+            closeModal("createListingModal");
+            showStatus("Объявление опубликовано!");
+            loadListings();
+        } catch (err) {
+            showStatus("Ошибка создания: " + err.message, true);
+        }
+    }
+
+    updateAuthUI();
+    loadListings();
+</script>
+</body>
+</html>
